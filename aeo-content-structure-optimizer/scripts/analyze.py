@@ -16,6 +16,10 @@ import json
 import re
 import sys
 
+# Print UTF-8 even when the console or a redirect uses another code page (Windows).
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
 DEFINITIVE_RE = re.compile(
     r"\b(is defined as|refers to|is a|is an|is the|are the|means|is when|"
     r"consists of|is known as|stands for)\b"
@@ -101,13 +105,32 @@ def strip_md(text):
     return text
 
 
+# A sentence ends at . ! or ? when the next one starts with a capital letter
+# (in any alphabet), a digit, a quote or a bracket.
+SENTENCE_START = "\"'(„«"
+
+
+def split_sentences(text):
+    pieces = re.split(r"(?<=[.!?])(\s+)", text)
+    out = [pieces[0]]
+    for gap, part in zip(pieces[1::2], pieces[2::2]):
+        first = part[:1]
+        if first.isupper() or first.isdigit() or first in SENTENCE_START:
+            out.append(part)
+        else:
+            out[-1] += gap + part
+    return out
+
+
 def sentences(text):
-    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])", text.strip())
+    parts = split_sentences(text.strip())
     return [p.strip() for p in parts if len(p.split()) >= 3]
 
 
 def words(text):
-    return re.findall(r"[A-Za-z0-9][A-Za-z0-9'&.+-]*", text)
+    # Letters and digits of any alphabet. For ASCII text this matches
+    # [A-Za-z0-9][A-Za-z0-9'&.+-]*
+    return re.findall(r"[^\W_](?:[^\W_]|['&.+-])*", text)
 
 
 def syllables(word):
@@ -122,6 +145,11 @@ def syllables(word):
 def fk_grade(sents):
     ws = [w for s in sents for w in words(s)]
     if not sents or not ws:
+        return None
+    # The syllable counter only knows the Latin alphabet, so skip text that
+    # is mostly written in another one.
+    letters = [c for w in ws for c in w if c.isalpha()]
+    if sum(not c.isascii() for c in letters) > 0.3 * len(letters):
         return None
     syl = sum(syllables(w) for w in ws)
     return round(0.39 * len(ws) / len(sents) + 11.8 * syl / len(ws) - 15.59, 1)

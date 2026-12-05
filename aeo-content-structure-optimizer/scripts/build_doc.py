@@ -41,6 +41,10 @@ import json
 import re
 import sys
 
+# Print UTF-8 even when the console or a redirect uses another code page (Windows).
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
 NAVY = "#1a2b4c"
 GRAY = "#5f6368"
 BORDER = "#d0d7de"
