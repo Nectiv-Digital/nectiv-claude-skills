@@ -19,6 +19,26 @@ import difflib
 import re
 import sys
 
+# Print UTF-8 even when the console or a redirect uses another code page (Windows).
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
+# A sentence ends at . ! or ? when the next one starts with a capital letter
+# (in any alphabet), a digit, a quote or a bracket.
+SENTENCE_START = "\"'“(„«"
+
+
+def split_sentences(text):
+    pieces = re.split(r"(?<=[.!?])(\s+)", text)
+    out = [pieces[0]]
+    for gap, part in zip(pieces[1::2], pieces[2::2]):
+        first = part[:1]
+        if first.isupper() or first.isdigit() or first in SENTENCE_START:
+            out.append(part)
+        else:
+            out[-1] += gap + part
+    return out
+
 
 def headings(md):
     return [(len(m.group(1)), m.group(2).strip())
@@ -30,16 +50,21 @@ def prose_sentences(md):
     text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
     text = re.sub(r"(?m)^\s*([-*+]|\d+[.)])\s+", "", text)
     text = re.sub(r"[*_`>]", "", text)
-    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9\"'“(])", re.sub(r"\s+", " ", text))
+    parts = split_sentences(re.sub(r"\s+", " ", text))
     return [p.strip() for p in parts if len(p.split()) >= 4]
 
 
 def norm(s):
-    return re.sub(r"[^a-z0-9 ]", "", s.lower().replace("’", "'"))
+    # Keep letters and digits of every alphabet, so non-English sentences
+    # are not reduced to empty strings that all match each other.
+    return re.sub(r"[^\w ]|_", "", s.lower().replace("’", "'"))
 
 
 def main(orig_path, rev_path):
-    orig, rev = open(orig_path).read(), open(rev_path).read()
+    with open(orig_path, encoding="utf-8") as f:
+        orig = f.read()
+    with open(rev_path, encoding="utf-8") as f:
+        rev = f.read()
     ok = True
 
     ho, hr = headings(orig), headings(rev)

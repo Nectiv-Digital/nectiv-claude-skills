@@ -15,6 +15,10 @@ import re
 import sys
 from html.parser import HTMLParser
 
+# Print UTF-8 even when the console or a redirect uses another code page (Windows).
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
 SKIP = {"script", "style", "noscript", "svg", "nav", "header", "footer", "aside",
         "form", "button", "iframe", "template", "select"}
 BLOCK = {"p", "div", "section", "article", "main", "blockquote", "br", "hr"}
